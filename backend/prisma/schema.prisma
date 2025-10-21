@@ -1,0 +1,127 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Roots level
+enum PermissionLevel {
+  VIEW
+  EDIT
+}
+
+// User model
+
+model User {
+  id            String              @id @default(cuid())
+  email         String              @unique
+  displayName   String
+  photoUrl      String?
+  googleId      String?             @unique
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  files         File[]              @relation("UserFiles")
+  folders       Folder[]            @relation("UserFolders")
+
+  filePerms     FilePermission[]
+  folderPerms   FolderPermission[]
+  
+  grantedFilePerms     FilePermission[]     @relation("FileGrantedBy")
+  grantedFolderPerms   FolderPermission[]   @relation("FolderGrantedBy")
+}
+
+// Folder model
+
+model Folder {
+  id          String              @id @default(cuid())
+  name        String
+  ownerId     String
+  owner       User                @relation("UserFolders", fields: [ownerId], references: [id], onDelete: Cascade)
+  parentId    String?
+  parent      Folder?             @relation("FolderToFolder", fields: [parentId], references: [id])
+  children    Folder[]            @relation("FolderToFolder")
+  files       File[]
+  isPublic    Boolean             @default(false)
+  isStarred   Boolean             @default(false)
+  isDeleted   Boolean             @default(false)
+  deletedAt   DateTime?
+  lastAccessedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  permissions FolderPermission[]
+}
+
+// File model
+
+model File {
+  id           String              @id @default(cuid())
+  name         String
+  originalName String
+  mimetype     String
+  size         Int
+  path         String
+  checksum     String?
+  ownerId      String
+  owner        User                @relation("UserFiles", fields: [ownerId], references: [id], onDelete: Cascade)
+  folderId     String?
+  folder       Folder?             @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  isPublic     Boolean             @default(false)
+  isStarred    Boolean             @default(false)
+  isDeleted    Boolean             @default(false)
+  deletedAt    DateTime?
+  lastAccessedAt DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  permissions  FilePermission[]
+}
+
+// Roots for files
+
+model FilePermission {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId      String
+  file        File             @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  level       PermissionLevel  @default(VIEW)
+  grantedById String
+  grantedBy   User             @relation("FileGrantedBy", fields: [grantedById], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+}
+
+// Roots for folders
+
+model FolderPermission {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId    String
+  folder      Folder           @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  level       PermissionLevel  @default(VIEW)
+  grantedById String
+  grantedBy   User             @relation("FolderGrantedBy", fields: [grantedById], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+}
+
+// Job Progress model for background tasks
+
+model JobProgress {
+  id        String   @id @default(cuid())
+  jobId     String   @unique
+  fileId    String
+  userId    String
+  status    String   @default("pending") // pending, processing, completed, failed, cancelled
+  progress  Int      @default(0) // 0-100
+  message   String?
+  result    String? // JSON string
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

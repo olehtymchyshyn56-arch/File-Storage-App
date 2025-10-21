@@ -1,0 +1,60 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: qwerty
+      POSTGRES_DB: filestorage
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:qwerty@postgres:5432/filestorage
+      - JWT_SECRET=1bdfc9e1f75a2f98b63c48a7ef40154c84c58b2f93f63b1994c0a19a12f788a8b9e40a17e66fa2df7d1e3e7b6b9a93b1
+      - GOOGLE_CLIENT_ID=569081233823-573j44lrn0kk42rncgrf6qlag8jkl706.apps.googleusercontent.com
+      - GOOGLE_CLIENT_SECRET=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
+      # CORS Configuration
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000
+      - CORS_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
+      - CORS_ALLOWED_HEADERS=Origin,X-Requested-With,Content-Type,Accept,Authorization,Cache-Control
+      - CORS_CREDENTIALS=true
+      # Validation Configuration
+      - VALIDATION_WHITELIST=true
+      - VALIDATION_FORBID_NON_WHITELISTED=true
+      - VALIDATION_TRANSFORM=true
+      - VALIDATION_ENABLE_IMPLICIT_CONVERSION=true
+      - VALIDATION_CUSTOM_DECORATORS=true
+      - VALIDATION_DISABLE_ERROR_MESSAGES=false
+      # Logging Configuration
+      - LOG_LEVEL=info
+      - ENABLE_REQUEST_LOGGING=true
+    depends_on:
+      - postgres
+    volumes:
+      - ./backend/uploads:/app/uploads
+      - ./backend/logs:/app/logs
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:3000/api
+    depends_on:
+      - backend
